@@ -1,47 +1,58 @@
 # BoothBridge
 
-A mobile-first conference networking and career opportunity tracker, inspired by attending AfroTech 2026.
+An Android-first mobile application for organizing connections and career opportunities collected at career fairs and conferences, inspired by attending AfroTech 2026. iOS support is planned later.
 
-BoothBridge is planned to bring event information, company QR links, recruiter and networking contacts, job opportunities, notes, and follow-up tasks into one private workspace. Attendees can review a scanned URL, save it under a company, and explicitly open it when ready.
+BoothBridge will let attendees organize companies by event, capture notes, review scanned URLs, save useful links, and explicitly open them when ready. Contacts, application tracking, and follow-up features are future work.
 
 ## Current status
 
-**Documentation foundation only.** There is no application implementation, dependency manifest, automated test suite, CI workflow, or deployment in this repository. All behavior described in the design documents is planned. No setup or run commands are available yet.
+**Documentation only.** No application code, dependency manifests, automated tests, CI workflows, Docker Compose configuration, or deployment exist. All described behavior is planned; verified setup and run commands will be added during implementation.
 
-## MVP scope
+## Initial MVP
 
-- Private events and event-specific company entries.
-- Multiple labeled links, contacts, and opportunities per company; event-level networking contacts are also supported.
-- Camera QR scanning with manual URL entry as a fallback; review → save → explicitly open the destination.
-- Independent booth check-in and job application tracking, plain-text notes, and follow-up tasks.
-- Authentication, owner-based authorization, and a usable mobile interface.
+- Secure sign-in through an established OIDC provider; provider selection remains open.
+- Create and list private events; add event-specific companies and plain-text company notes.
+- Manually enter or scan a QR URL, review the complete destination, and save a labeled link to a company.
+- Review and explicitly reopen saved HTTPS links. Scanning, saving, and opening never imply booth check-in or a job application.
+- Enforce per-user ownership in the backend, including all nested references.
 
-AI assistance through Spring AI/OpenAI is deferred until after the core MVP. Sharing, automated applications, and offline synchronization are outside the MVP.
+Contacts, application tracking, booth check-in tracking, reminders/follow-up tasks, analytics, offline support, sharing, and AI are deferred. Their retained design is labeled as future scope in the documents.
 
 ## Planned technology
 
-| Area | Baseline |
+| Area | Direction |
 | --- | --- |
-| Web | Next.js 16, React, TypeScript; Tailwind CSS 4 and shadcn/ui |
-| Backend | Java 21, Spring Boot 4.1, Spring Security |
-| Persistence | MariaDB 12.3 LTS, InnoDB, Spring Data JPA, Flyway |
-| Verification | JUnit, Mockito, Testcontainers, Vitest, Playwright |
-| Automation | GitHub Actions; no workflow exists yet |
+| Mobile | Flutter + Dart; Android first, iOS later |
+| Backend | C# + ASP.NET Core Web API; one modular monolith |
+| Persistence | One MariaDB database with InnoDB; Entity Framework Core and a compatible MariaDB provider; EF Core migrations |
+| API | HTTPS REST + JSON; explicit DTOs and owner-scoped operations |
+| Identity | OIDC Authorization Code with PKCE through the system browser; established provider undecided |
+| Verification | Flutter unit/widget and integration tests; xUnit backend unit/integration tests against real MariaDB |
+| Local development | Free development tools, local Android emulator/device testing, planned Docker Compose for MariaDB |
+| Automation | GitHub Actions planned; no workflows configured |
 
-These are selected release lines, not installed dependencies. Pin compatible patch versions, the Node.js runtime, and the Java build tool during the first implementation milestone. Check the [Spring Boot requirements](https://docs.spring.io/spring-boot/system-requirements.html) and [MariaDB 12.3 LTS announcement](https://mariadb.org/mariadb-server-12-3-lts-released/) when doing so.
+No SDK, database, or package versions are selected by this migration. Verify support, licensing, and compatibility together during implementation, especially the [.NET/EF Core/MariaDB provider combination](https://learn.microsoft.com/en-us/ef/core/providers/). Do not assume the newest releases work together. Use free tooling initially; justify any paid service before adopting it. [iOS builds require macOS and Xcode access](https://docs.flutter.dev/deployment/ios).
 
 ## Documentation
 
-- [Product requirements and acceptance criteria](docs/product-requirements.md)
-- [Architecture and planned repository structure](docs/architecture.md)
+- [Product requirements, acceptance criteria, and roadmap](docs/product-requirements.md)
+- [Architecture and proposed repository structure](docs/architecture.md)
 - [Database design and conceptual ERD](docs/database-design.md)
-- [Initial REST API contracts](docs/api-contracts.md)
+- [REST API contracts: MVP and future scope](docs/api-contracts.md)
 - [Testing strategy](docs/testing-strategy.md)
 - [Security design](docs/security.md)
-- [ADR 0001: Modular monolith](docs/decisions/0001-modular-monolith.md)
-- [ADR 0002: MariaDB selection](docs/decisions/0002-mariadb-selection.md)
+- [ADR 0001: Modular monolith (partially superseded)](docs/decisions/0001-modular-monolith.md)
+- [ADR 0002: MariaDB selection (partially superseded)](docs/decisions/0002-mariadb-selection.md)
+- [ADR 0003: Flutter and ASP.NET Core migration](docs/decisions/0003-flutter-dotnet-architecture.md)
 - [Contributor and agent conventions](AGENTS.md)
 
-## First implementation milestone
+## Roadmap
 
-Build one authenticated vertical slice: sign in → create an event → add a company → manually save and reopen an HTTPS link. Prove ownership isolation, database migrations, and persistence through a reload. Add meaningful unit, MariaDB integration, and browser checks to GitHub Actions. Camera scanning follows this foundation; see the [milestone acceptance criteria](docs/product-requirements.md#first-implementation-milestone).
+1. Finalize architecture and the development environment, including compatible versions and local HTTPS/device connectivity.
+2. Build a minimal Flutter → ASP.NET Core → MariaDB vertical slice locally; keep any pre-authentication experiment isolated from real data and deployment.
+3. Implement secure authentication and prove per-user ownership before expanding business workflows.
+4. Implement event, company, company-note, and saved-link workflows with manual URL entry first.
+5. Implement QR scanning and destination review on real Android devices.
+6. Complete automated testing, CI, deployment, and Google Play release preparation. Add relevant tests with each earlier slice.
+
+The next step is environment and compatibility validation, followed by the smallest local vertical slice. See the [milestone acceptance criteria](docs/product-requirements.md#roadmap-and-milestone-acceptance). No application scaffolding is included in this documentation migration.
