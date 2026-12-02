@@ -1,8 +1,10 @@
 # ADR 0002: Use MariaDB 12.3 LTS with InnoDB
 
-- Status: accepted design direction; implementation pending
+- Status: partially superseded by [ADR 0003](0003-flutter-dotnet-architecture.md) on 2026-12-01; MariaDB/InnoDB decision retained, implementation pending
 - Date: 2026-11-18
 - Scope: primary transactional store and schema evolution
+
+Historical record: ADR 0003 replaces the fixed MariaDB 12.3 release baseline and Spring Data JPA/Flyway tooling below with a compatible MariaDB/EF Core provider combination and EF Core migrations. Versions will be verified during implementation. MariaDB, InnoDB, relational constraints, and one database remain selected. The original rationale and release references are preserved below; they are not the current compatibility baseline. See [database design](../database-design.md) for current scope.
 
 ## Context
 

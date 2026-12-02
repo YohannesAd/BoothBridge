@@ -1,71 +1,73 @@
 # Product requirements
 
-Status: proposed MVP behavior; no features are implemented. This document defines scope and acceptance. [API contracts](api-contracts.md) and [database design](database-design.md) define the detailed fields and status values.
+Status: proposed behavior; no features are implemented. The initial MVP is an Android-first Flutter application backed by ASP.NET Core and MariaDB. iOS follows later. [API contracts](api-contracts.md) and [database design](database-design.md) preserve the full conceptual model and label future features.
 
 ## Problem and users
 
-Conference attendees collect application URLs, booth check-in pages, recruiter details, and conversation notes across disconnected tools. BoothBridge keeps that information organized by event so the attendee can act during the event and follow up afterward.
+Career-fair and conference attendees collect company URLs and conversation notes across disconnected tools. BoothBridge organizes these by private event so students and professionals can return to useful destinations deliberately. Contacts, applications, and follow-up workflows can expand this workspace after the initial MVP.
 
-The primary user is a job-seeking attendee. A secondary user is an attendee focused on professional networking. Recruiters and networking contacts are saved records, not application accounts or recipients of automated messages. MVP records are private to one authenticated owner; there are no shared events or administrative workflows.
+The primary user is a job-seeking attendee; networking-focused attendees are secondary users. Recruiters and contacts are future saved records, not recipients of automated messages. Every event and child record belongs to one authenticated owner; no sharing or administrative workflow is planned for the MVP.
 
-## User stories and acceptance criteria
+## Initial MVP acceptance criteria
 
 | ID | As an attendee, I want to… | Acceptance criteria |
 | --- | --- | --- |
-| MVP-01 | Sign in and keep my information private. | A supported identity provider creates or resumes my account. Signed-out API access fails; another user's records cannot be listed, read, changed, or deleted. Signing out invalidates my session. |
-| MVP-02 | Organize companies within an event. | I can create, view, edit, and list events with a name, date range, and time zone. I can add and edit multiple company entries with an optional booth location. A company at a different event is a separate entry. Invalid dates are rejected. |
-| MVP-03 | Scan or enter a link and save it for later. | Camera capture is permission-based. A decoded URL appears in a review screen with its host and full destination. I choose an event, company, label, and category before saving. A manual entry path works if the camera is unavailable or denied. Invalid URLs cannot be saved or opened through the app. |
-| MVP-04 | Open a saved destination deliberately. | After a successful save, a separate tap opens the reviewed link. Save failure shows a retryable error and retains the draft in the current screen; it never reports success or auto-opens. Opening an existing saved link uses the same review and confirmation. |
-| MVP-05 | Keep several useful links for one company. | A company can have distinct application, check-in, careers, and other labeled links. A link can optionally reference an opportunity at that same company. Editing a link requires revalidation. Duplicate URLs are allowed; labels and opportunity associations can differ. |
-| MVP-06 | Track booth visits separately from applications. | A company starts `NOT_CHECKED_IN`; I can explicitly mark it `CHECKED_IN` or undo that choice. Each opportunity starts `NOT_APPLIED` and has its own application status. Changing either status never changes the other. |
-| MVP-07 | Save recruiter and networking contacts. | I can add, view, edit, list, and delete multiple contacts per company. A contact requires a name and kind; email, phone, and role are optional. Event-level contacts without a company are supported. Contacts need no BoothBridge account. |
-| MVP-08 | Track several opportunities at one company. | I can create, edit, list, and delete opportunities with individual titles, statuses, and optional application dates. Statuses can be corrected directly; no fixed interview pipeline is enforced. `NOT_APPLIED` clears any application date. External pages never update status automatically. |
-| MVP-09 | Capture notes and follow-up actions. | I can create, edit, list, and delete plain-text notes and tasks at event or company scope. Tasks support an optional due time and completion/reopening. Reloading shows persisted changes, and open tasks can be filtered. The UI displays due times in the event time zone. |
-| MVP-10 | Correct mistakes without losing related work. | I can edit and delete individual links and other leaf records. Event/company deletion is allowed only when no dependent records remain. An opportunity referenced by a link cannot be deleted until the link is unlinked or deleted. Conflicts and stale edits are explained instead of silently overwriting data. |
+| MVP-01 | Sign in and keep my information private. | An established OIDC provider uses Authorization Code + PKCE in the system browser. The API validates its access token. Signed-out access fails; another user's records cannot be listed, read, changed, or deleted. Sign-out clears local credentials/private state; provider revocation limitations are explained. |
+| MVP-02 | Organize companies within an event. | Create, view, edit, and list events with name, date range, and IANA time zone. Add and edit event-specific company entries with optional booth location. Duplicate names are allowed; companies at different events are separate records. Reject invalid dates. |
+| MVP-03 | Scan or enter a URL and save it. | Request camera permission after choosing Scan; decode on-device. Show the host and complete destination for review. Select an owned event/company, label, and category. Manual entry works when the camera is denied/unavailable. Reject unsafe URLs before saving. |
+| MVP-04 | Open saved destinations deliberately. | A separate tap after successful save opens the reviewed HTTPS link in an external browser. Existing links require review and confirmation too. Save failure retains the in-memory draft with actionable feedback and never reports success or opens a destination. |
+| MVP-05 | Keep multiple useful links per company. | Save application, check-in, careers, and other labeled links. Revalidate edits; allow duplicate URLs with different labels. Categories are descriptive only. Opportunity associations are deferred. |
+| MVP-09 | Record company notes. | Create, view, edit, list, and delete plain-text notes under the selected company. Preserve line breaks and show persisted notes after refetch/restart. Event-only notes and follow-up tasks are deferred. |
+| MVP-10 | Correct mistakes safely. | Edit/delete links and notes with explicit confirmation for deletion. Delete an event/company only after dependencies are removed. Explain stale-edit and dependency conflicts instead of silently overwriting or cascading. |
 
-## QR scan → save URL → open destination
+The retained story numbers provide continuity with the earlier design; former MVP-06/07/08 and the task portion of MVP-09 are future scope below.
 
-1. Start from an owned event and select or create a company. Request camera access only after choosing Scan; use a secure browser context. Offer manual paste throughout.
-2. Decode on the device. Pause scanning after one result to avoid repeated frames. Release camera tracks when leaving the scanner; do not upload camera frames or QR images.
-3. Treat the payload as untrusted input. Accept only an absolute HTTPS URL under the [URL policy](security.md#qr-and-saved-url-policy). Show a clear error for text, unsupported schemes, or invalid hosts. Do not navigate from a scan result.
-4. Show the ASCII hostname prominently and let the attendee inspect the complete URL, including query and fragment. A short link may redirect elsewhere; explain that the final destination is unverified. Allow editing, then revalidate.
-5. Require a label and category (`APPLICATION`, `CHECK_IN`, `CAREERS`, or `OTHER`). Source is `QR` or `MANUAL`. Offer an optional opportunity association at the selected company.
-6. Save through the authenticated API. Disable repeat submission while pending. On failure, keep the draft in memory and explain the failure. If the save outcome is uncertain, refresh the saved-link list before retrying. No offline queue or persistence guarantee is implied.
-7. After success, show the saved record and an explicit **Open destination** action. Open from that user gesture in a separate browsing context with opener isolation and no referrer. No server redirect or fetch is involved.
-8. Return to BoothBridge to record check-in, application progress, notes, or a task explicitly. Opening a destination does not verify completion on the external site.
+## QR scan → review → save URL → open destination
 
-## Status boundaries
+1. Start from an owned event and select/create a company. Request camera access only after Scan; manual paste remains available.
+2. Decode locally, pause after one result, and release camera resources on exit/backgrounding. Do not upload or persist frames/QR images.
+3. Treat the payload as untrusted. Accept only an absolute HTTPS URL under the [URL policy](security.md#qr-and-saved-url-policy). Explain unsupported text/schemes/hosts; never navigate on decode.
+4. Show the ASCII hostname and allow inspection of the full URL, including query and fragment. Explain that a short link may redirect to an unverified final destination. Allow edits and revalidate.
+5. Require label and category (`APPLICATION`, `CHECK_IN`, `CAREERS`, `OTHER`); source is `QR` or `MANUAL`. An opportunity association is future scope.
+6. Save through the authenticated API and disable repeat submission while pending. Retain the active draft on failure. If the result is uncertain, refresh the list before retrying; no automatic duplicate POST or offline queue is implied.
+7. After success, offer **Open destination** as a separate action. Revalidate/confirm the URL, then launch the external browser without API credentials. No server redirect or destination fetch occurs.
+8. Returning to BoothBridge does not imply an external check-in or application completed. Future status updates must also be explicit.
 
-- Booth check-in is an attendee-reported state on the event's company entry. Its timestamp records when BoothBridge was marked, not proof of an external check-in.
-- An opportunity is the attendee's private application tracking record. Each opportunity has one current application state; a separate application table and status history are deferred.
-- A link's category describes its purpose. A check-in link may be opened without checking in, and an application link may be opened without applying.
-- Multiple applications to distinct postings at the same company use separate opportunities. Duplicate titles are allowed.
+## Future features and preserved status boundaries
+
+These are outside the initial MVP; retained API/schema proposals are not an implementation commitment for the first release.
+
+- **Contacts (former MVP-07):** Multiple company contacts and event-level networking contacts, with required name/kind and optional role/email/phone. No contact needs a BoothBridge account.
+- **Opportunities/applications (former MVP-08):** Multiple opportunities per company with independently editable state and optional application date. `NOT_APPLIED` clears the date. Optional link associations must reference the same company/event. A separate application table/history is deferred further.
+- **Booth check-in (former MVP-06):** Explicit `NOT_CHECKED_IN`/`CHECKED_IN` state on the event's company, independent of every opportunity's state. Its timestamp records the attendee's action in BoothBridge, not external completion.
+- **Notes/tasks expansion (former MVP-09):** Event-only notes and event/company tasks with optional due time, complete/reopen behavior, and event-zone display. In-app tasks and notification/reminder delivery are separate future decisions.
+- **Later exploration:** Reminders, analytics, offline capture/synchronization, AI, sharing, or a shared company catalog require evidence of need and additional privacy/design work. Resume uploads, automated applications, email sending, enrichment, and public QR sharing are excluded from the initial MVP.
+
+Scanning, saving, opening, or categorizing a link never changes booth check-in or application state. Future changes to either state must leave the other and sibling opportunities unchanged. Links themselves never prove an application or visit occurred.
 
 ## Quality and scope boundaries
 
-- Design for touch and narrow screens; accept a 360 CSS-pixel viewport without horizontal page overflow. Controls need labels, visible focus, keyboard access, readable errors, and accessible save feedback.
-- Support current iOS Safari and Android Chrome as the initial mobile targets; confirm camera behavior on real devices. Manual entry remains available on unsupported browsers.
-- Network access is required for persistence. Never display an unsaved change as saved. On session expiry, keep the draft visible in the active screen and offer sign-in in a separate browsing context so the attendee can return and retry. Reloading or leaving that screen may discard the draft; do not store it in browser persistence.
-- All event data is owner-scoped. Structured queries and pagination are required; public profiles and cross-user company catalogs are excluded.
-- No AI, resume uploads, automated applications, email sending, scheduled notifications, data enrichment, public QR sharing, or offline synchronization in the core MVP. Tasks are an in-app list, not a reminder delivery service.
-- Exact performance budgets and data-volume targets require measurements and remain open; there are no claimed benchmarks or availability guarantees.
+- Android is the initial supported platform, with Google Play publication planned. Use free development tools and local emulator/device testing initially; justify paid services before adoption. iOS development/testing requires appropriate macOS/Xcode and device/simulator access later.
+- Support small phone layouts (approximately 360 logical pixels wide), text scaling, labeled controls, screen-reader feedback, visible focus where relevant, readable errors, and accessible save outcomes. Confirm camera and external-navigation behavior on real Android hardware.
+- Network access is required for persistence. Never label unsaved changes as saved. Keep drafts only in the active app's memory; sign-in/refresh can return to that draft, but process termination or leaving the screen may discard it. Offline data storage and queues are deferred.
+- All records and ID filters are owner-scoped; structured pagination is required. No public profiles or cross-user catalog.
+- No benchmarks, availability guarantees, configured infrastructure, or completed release checks are claimed. Establish performance/data-volume targets from measurements.
 
-## First implementation milestone
+## Roadmap and milestone acceptance
 
-**Authenticated event/company/link vertical slice**, using manual URL entry first:
+1. **Finalize architecture and development environment.** Verify and pin compatible Flutter/Dart, Android tools, .NET/ASP.NET Core, EF Core, MariaDB provider/server, and plugin versions during implementation. Confirm free-tool licensing, local container support, and emulator/device HTTPS connectivity. Keep provider selection open in this migration; select/configure it before milestone 3.
+2. **Build a minimal Flutter → ASP.NET Core → MariaDB vertical slice.** Prove a local diagnostic round trip with synthetic data and EF Core migrations. Keep it local-only, with no anonymous event CRUD, real attendee data, or database details/credentials in responses. This does not satisfy authentication or production readiness.
+3. **Implement secure authentication and data ownership.** Configure the established provider, native callbacks, PKCE, protected token storage, API access-token validation, `/me`, and account mapping. Prove two-user isolation and same-user cross-event reference rejection before extending protected workflows. Never carry a development authentication bypass into the business API.
+4. **Implement event, company, company-note, and saved-link workflows.** Deliver sign-in → create event → add company/note → review/save manual HTTPS link → restart/refetch → review and explicitly open. Prove persistence, ownership, URL rejection, restrictive deletion, and stale-write handling against MariaDB.
+5. **Implement QR scanning and link review.** Add on-device decoding, permissions, one-result capture, camera cleanup, manual fallback, and explicit review/save/open behavior. Verify on real Android devices and deterministic integration fixtures.
+6. **Complete automated testing, CI, deployment, and Google Play release preparation.** Add tests with each earlier slice; consolidate verified jobs in GitHub Actions without placeholder commands. Choose hosting and release migration/backup procedures; prepare signing, privacy/data disclosures, and then-current Play requirements. Store publication is not yet performed or authorized by this documentation work.
 
-- Select an OIDC provider, build tool, runtime and patch versions; introduce the smallest frontend/backend structure and Flyway baseline.
-- Sign in, create an owned event and company, save a labeled HTTPS link, reload, review it, and explicitly open it.
-- Reject unsafe URLs, invalid dates, unauthenticated access, cross-user IDs, and stale updates with the documented errors.
-- Verify persistence and constraints against MariaDB using Testcontainers; verify the main journey in Playwright with synthetic identities and data.
-- Add relevant checks to GitHub Actions and document runnable commands only after they work.
-
-Completion requires a demonstrable journey and recorded check results. Camera scanning, contacts, opportunities, notes, and tasks follow as subsequent slices; this milestone does not complete the full MVP.
+A milestone needs demonstrable behavior and recorded applicable checks, not just a folder or plan. Document runnable commands only after they work. iOS support and the future features above are outside these initial MVP milestones.
 
 ## Open product questions
 
-- Which OIDC provider and account onboarding experience should launch first?
-- Should a later release permit HTTP-only event links with a separate warning? The MVP accepts HTTPS only.
-- Are event-level notes/tasks sufficient, or do users need direct contact/opportunity associations?
-- What retention, account export, and account deletion experience is required before a public launch?
-- Does real conference usage justify offline capture, reminders, or a shared company catalog after the MVP?
+- Which established provider, onboarding, sign-in lifetime, and logout/revocation experience should launch first?
+- What retention, account export, and account deletion experience is required before public launch?
+- Which Android device/OS support range and accessibility/performance targets should be validated?
+- Should a later release allow HTTP-only event links with a warning? The MVP accepts HTTPS only.
+- Does real use justify event-only notes, contacts, applications, reminders, offline capture, or a shared catalog next?

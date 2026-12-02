@@ -1,8 +1,10 @@
 # ADR 0001: Use a modular monolith for the backend
 
-- Status: accepted design direction; implementation pending
+- Status: partially superseded by [ADR 0003](0003-flutter-dotnet-architecture.md) on 2026-12-01; modular monolith decision retained, implementation pending
 - Date: 2026-11-18
 - Scope: backend application boundaries and deployment model
+
+Historical record: ADR 0003 replaces the Java/Spring and Next.js choices and the in-memory browser-session assumption below with Flutter, ASP.NET Core, and native OIDC bearer authentication. The feature-based modular monolith, one database, and local transactions remain the accepted direction. The original rationale is preserved below; [architecture](../architecture.md) defines the current proposal and reduced MVP scope.
 
 ## Context
 
